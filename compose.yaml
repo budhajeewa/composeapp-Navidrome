@@ -1,0 +1,27 @@
+services:
+  navidrome:
+    image: navidrome/navidrome:0.65.0
+    container_name: navidrome
+    # Podman: map container UID 1000 to the host user so ./data stays writable.
+    # Docker rejects keep-id; remove this line when running under Docker.
+    userns_mode: "keep-id:uid=${HOST_UID:-1000},gid=${HOST_GID:-1000}"
+    # Compose substitution only; Navidrome ignores PUID/PGID env vars.
+    # Must own ./data and be able to read the music folder.
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    ports:
+      # Loopback only. Tailscale Serve proxies to this; nothing is exposed on the LAN.
+      - "127.0.0.1:${PORT_UI:-4533}:4533"
+    environment:
+      ND_MUSICFOLDER: /music
+      ND_DATAFOLDER: /data
+      ND_IMAGECACHESIZE: 500MB
+      ND_TRANSCODINGCACHESIZE: 2GB
+      ND_ENFORCENONROOTUSER: "true"
+      # Served under a path by Tailscale Serve (--set-path /navidrome).
+      ND_BASEURL: /navidrome
+      # Optional: accept Jellyfin music clients (Finamp, Jellify) as well.
+      # ND_JELLYFIN_ENABLED: "true"
+    volumes:
+      - "${MUSIC_PATH:-./music}:/music:ro"
+      - "./data:/data"
+    restart: unless-stopped
