@@ -17,8 +17,6 @@ services:
       ND_IMAGECACHESIZE: 500MB
       ND_TRANSCODINGCACHESIZE: 2GB
       ND_ENFORCENONROOTUSER: "true"
-      # Served under a path by Tailscale Serve (--set-path /navidrome).
-      ND_BASEURL: /navidrome
       # Optional: accept Jellyfin music clients (Finamp, Jellify) as well.
       # ND_JELLYFIN_ENABLED: "true"
     volumes:

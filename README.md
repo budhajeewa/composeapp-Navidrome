@@ -4,7 +4,8 @@ Navidrome in one rootless container: a self-hosted music server for your own lib
 
 ## Access
 
-- UI: <http://localhost:4533/navidrome> (or your `PORT_UI`)
+- UI: <http://localhost:4533> (or your `PORT_UI`)
+- Tailscale: <https://navidrome.<tailnet>.ts.net/> when the Tailscale Service is configured (see Tailscale below)
 - Published on `127.0.0.1` only.
 - Music inside the container: `/music`, read-only.
 - App data inside the container: `/data`.
@@ -25,7 +26,7 @@ Navidrome in one rootless container: a self-hosted music server for your own lib
    podman compose up -d
    ```
 
-3. Open <http://localhost:4533/navidrome> and create the first account. It becomes the admin; the first library scan starts automatically.
+3. Open <http://localhost:4533> and create the first account. It becomes the admin; the first library scan starts automatically.
 
 4. Add the server URL and that account to a client from the list below.
 
@@ -47,7 +48,7 @@ Navidrome in one rootless container: a self-hosted music server for your own lib
 | `MUSIC_PATH` | `./music` | Host path to the music library, mounted read-only at `/music`. |
 | `PORT_UI` | `4533` | Host port for the web UI, published on loopback. |
 
-`compose.yaml` sets `ND_MUSICFOLDER`, `ND_DATAFOLDER`, `ND_IMAGECACHESIZE` (500 MB), `ND_TRANSCODINGCACHESIZE` (2 GB), `ND_ENFORCENONROOTUSER` and `ND_BASEURL` (`/navidrome`, so the UI and API are served under that path). Uncomment `ND_JELLYFIN_ENABLED` to accept Jellyfin music clients such as Finamp and Jellify.
+`compose.yaml` sets `ND_MUSICFOLDER`, `ND_DATAFOLDER`, `ND_IMAGECACHESIZE` (500 MB), `ND_TRANSCODINGCACHESIZE` (2 GB) and `ND_ENFORCENONROOTUSER`. The UI and API are served at the root path. Uncomment `ND_JELLYFIN_ENABLED` to accept Jellyfin music clients such as Finamp and Jellify.
 
 ## Data
 
@@ -63,15 +64,33 @@ Tag files with MusicBrainz Picard or beets before the first scan; Navidrome matc
 - `ND_ENFORCENONROOTUSER` makes Navidrome exit if it starts as root. `user:` and Podman's `keep-id` mapping run it as UID 1000 and keep `./data` writable.
 - Do not publish the port on all interfaces or forward it from the router. Use a private tunnel for remote access.
 
-## Remote access
+## Tailscale
 
-The port is loopback-only, so a phone reaches it through a private network rather than an open port. With Tailscale on the host and the phone:
+Navidrome can be published through a Tailscale Service, which gives it the stable address `https://navidrome.<your-tailnet>.ts.net/` with no port or path. This uses the host's Tailscale client and the existing `127.0.0.1:4533` port.
+
+A Tailscale Service host must authenticate with a tagged identity (not a user account) and run Tailscale 1.86 or later. Adding a tag to a node removes the associated user account, so use a server or another node you are comfortable tagging.
+
+1. In the Tailscale admin console, open **Services**, choose **Advertise** → **Define a Service**, and create a service named `navidrome` with endpoint `tcp:443`. Its CLI name is `svc:navidrome`.
+2. Verify the host is tagged (`sudo tailscale status --json | jq '.Self.Tags'`) and advertise Navidrome on the service:
+
+   ```sh
+   sudo tailscale serve --service=svc:navidrome --https=443 http://127.0.0.1:4533
+   ```
+
+3. Approve the host under **Services** → **svc:navidrome** → **Service hosts** if it is not auto-approved. If tailnet ACLs restrict access, allow devices to reach `svc:navidrome` on port 443.
+4. Recreate the app so Navidrome serves the root path, then use `https://navidrome.<your-tailnet>.ts.net` as the server URL in the client. Replace `4533` if you changed `PORT_UI`. Only devices on the tailnet can connect; no router port forward is needed.
+
+   ```sh
+   podman compose up -d
+   ```
+
+If Navidrome was previously mounted at a subpath on the host's Tailscale Serve, remove that mount so the Service is the only route:
 
 ```sh
-sudo tailscale serve --bg --set-path=/navidrome http://127.0.0.1:4533/navidrome
+sudo tailscale serve --https=443 --set-path=/navidrome off
 ```
 
-Use `https://<machine>.<tailnet>.ts.net/navidrome` as the server URL in the client. The target repeats the path because Tailscale Serve strips the mount point before forwarding. Replace `4533` if you changed `PORT_UI`. Only devices on the tailnet can connect; no router port forward is needed.
+Tailscale Serve reaches Navidrome over the host loopback port at the root path, so no reverse proxy or base-path setting is required.
 
 `tailscale funnel` gives a public URL, but it exposes the login page to the internet. Keep the admin password strong if you use it.
 
