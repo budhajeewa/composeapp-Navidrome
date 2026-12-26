@@ -20,6 +20,6 @@ services:
       # Optional: accept Jellyfin music clients (Finamp, Jellify) as well.
       # ND_JELLYFIN_ENABLED: "true"
     volumes:
-      - "${MUSIC_PATH:-./music}:/music:ro"
-      - "./data:/data"
+      - "${MUSIC_PATH:-./music}:/music:ro,z"
+      - "${DATA_ROOT:-./data}:/data:z"
     restart: unless-stopped

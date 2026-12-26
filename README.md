@@ -1,6 +1,6 @@
 # Navidrome Compose App
 
-Navidrome in one rootless container: a self-hosted music server for your own library, with a web UI and a Subsonic/OpenSubsonic API for phone and desktop clients. The database, artwork and transcoding caches, and plugins persist in `./data`, and the library is mounted read-only. Built for ComposeDeck, published on loopback. Unofficial, no wrappers, no lock-in.
+Navidrome in one rootless container: a self-hosted music server for your own library, with a web UI and a Subsonic/OpenSubsonic API for phone and desktop clients. The database, artwork and transcoding caches, and plugins persist in the data directory (`DATA_ROOT`, default `./data`), and the library is mounted read-only. Built for ComposeDeck, published on loopback. Unofficial, no wrappers, no lock-in.
 
 ## Access
 
@@ -18,7 +18,7 @@ Navidrome in one rootless container: a self-hosted music server for your own lib
    cp -n .env.example .env
    ```
 
-   `MUSIC_PATH` accepts an absolute host path, or the default `./music` inside this folder. `HOST_UID` and `HOST_GID` must match the account that owns `./data` and can read the library.
+   `DATA_ROOT` holds the database, caches, and plugins (default `./data`); `MUSIC_PATH` accepts an absolute host path, or the default `./music` inside this folder. Use absolute paths to keep either outside this folder. `HOST_UID` and `HOST_GID` must match the account that owns the data directory and can read the library.
 
 2. Start it in ComposeDeck, or from this folder:
 
@@ -43,7 +43,8 @@ Navidrome in one rootless container: a self-hosted music server for your own lib
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `HOST_UID` | `1000` | Host UID that runs Navidrome and owns `./data`. |
+| `DATA_ROOT` | `./data` | Host path for the database, caches, and plugins, mounted at `/data`. |
+| `HOST_UID` | `1000` | Host UID that runs Navidrome and owns the data directory. |
 | `HOST_GID` | `1000` | Host GID for the same account. |
 | `MUSIC_PATH` | `./music` | Host path to the music library, mounted read-only at `/music`. |
 | `PORT_UI` | `4533` | Host port for the web UI, published on loopback. |
@@ -52,8 +53,8 @@ Navidrome in one rootless container: a self-hosted music server for your own lib
 
 ## Data
 
-- `./data` → `/data` — SQLite database, image and transcoding caches, plugins. Back it up with the container stopped; deleting it resets the instance.
-- `./music` → `/music:ro` — optional library when `MUSIC_PATH` keeps its default.
+- `DATA_ROOT` (default `./data`) → `/data` — SQLite database, image and transcoding caches, plugins. Back it up with the container stopped; deleting it resets the instance.
+- `MUSIC_PATH` (default `./music`) → `/music:ro` — music library.
 
 Tag files with MusicBrainz Picard or beets before the first scan; Navidrome matches by tags, not folder names. `.nsp` smart playlists and `.m3u` playlists inside the library are imported on scan.
 
@@ -61,7 +62,7 @@ Tag files with MusicBrainz Picard or beets before the first scan; Navidrome matc
 
 - The UI and API are published on `127.0.0.1` only.
 - The UI and API require an account; the first one created is the admin.
-- `ND_ENFORCENONROOTUSER` makes Navidrome exit if it starts as root. `user:` and Podman's `keep-id` mapping run it as UID 1000 and keep `./data` writable.
+- `ND_ENFORCENONROOTUSER` makes Navidrome exit if it starts as root. `user:` and Podman's `keep-id` mapping run it as UID 1000 and keep the data directory writable.
 - Do not publish the port on all interfaces or forward it from the router. Use a private tunnel for remote access.
 
 ## Tailscale
@@ -96,9 +97,9 @@ Tailscale Serve reaches Navidrome over the host loopback port at the root path, 
 
 ## Troubleshooting
 
-`Permission denied` while Navidrome writes to `./data` means `HOST_UID`/`HOST_GID` do not match the folder owner, or Podman's `keep-id` mapping is missing. Run Compose as the folder owner. Under Docker, remove `userns_mode` (Docker rejects Podman's `keep-id` mode) and make `./data` writable by UID 1000.
+`Permission denied` while Navidrome writes to `DATA_ROOT` means `HOST_UID`/`HOST_GID` do not match the folder owner, or Podman's `keep-id` mapping is missing. Run Compose as the folder owner. Under Docker, remove `userns_mode` (Docker rejects Podman's `keep-id` mode) and make the data directory writable by UID 1000.
 
-The UI loads but the library is empty: `MUSIC_PATH` is wrong, the folder is not readable by the container user, or SELinux denied the bind mount. The logs name the failing path. For a library outside this folder, add `:z` to the volume in `compose.yaml` (for example `"${MUSIC_PATH}:/music:ro,z"`).
+The UI loads but the library is empty: `MUSIC_PATH` is wrong, the folder is not readable by the container user, or SELinux denied the bind mount. The logs name the failing path. The music mount already uses `:z` for SELinux; if the library path sits on a filesystem or label that still denies access, check its permissions and SELinux context.
 
 `Address already in use` at startup means `PORT_UI` collides with another app. Change it in `.env` and recreate.
 
@@ -113,7 +114,7 @@ podman compose pull
 podman compose up -d --force-recreate
 ```
 
-`./data` survives. Back it up first and check the release notes for database or scan changes.
+`DATA_ROOT` survives. Back it up first and check the release notes for database or scan changes.
 
 ## Image and credits
 
